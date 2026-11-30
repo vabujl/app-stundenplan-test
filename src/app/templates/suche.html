@@ -13,6 +13,8 @@
 </div>
 {% endif %}
 
+{% include "_problem.html" %}
+
 <form method="get" action="{{ url('/') }}" novalidate>
   {% for field, kind, label in [("gebaeude", "text", tx.building), ("datum", "date", tx.day),
                                 ("von", "time", tx["from"]), ("bis", "time", tx.to)] %}
@@ -32,7 +34,6 @@
   </div>
 </form>
 
-{% include "_problem.html" %}
 
 {% if result %}
 <h2>{{ tx.free_title.format(gebaeude=result.gebaeude, datum=day(result.datum), von=result.von, bis=result.bis) }}</h2>
