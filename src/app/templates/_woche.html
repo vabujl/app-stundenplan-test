@@ -1,5 +1,6 @@
 {# Wochenraster wie Raumzeit: Montag bis Freitag nebeneinander, 08 bis 20 Uhr. Je Tag eine Liste für Screenreader. #}
-<h2 class="visually-hidden">{{ heading.format(name=plan.name, montag=montag_text) }}</h2>
+{# Fachsemester: steht schon in der Auswahl (wie Raumzeit), Überschrift nur für Screenreader. Raum: sichtbar. #}
+<h2{% if plan.art == "fachsemester" %} class="visually-hidden"{% endif %}>{{ heading.format(name=plan.name, montag=montag_text) }}</h2>
 
 <div class="woche-wrap">
   <div class="woche">

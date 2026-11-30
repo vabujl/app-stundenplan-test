@@ -96,7 +96,7 @@ def test_heutiger_tag_hervorgehoben(client, as_student, monkeypatch):
 def test_wochenplan_eines_raums(client, as_student):
     response = client.get("/raum/E-102", params={"datum": "2026-11-30"}, headers=as_student)
     assert response.status_code == 200
-    assert "Raum E-102, Woche vom 30.11.2026" in response.text
+    assert "<h2>Raum E-102, Woche vom 30.11.2026</h2>" in response.text  # sichtbar: sonst fehlt der Raumname
     assert rows(response.text) == [
         "08:00–09:30 Betriebswirtschaft (Beispiel)",
         "13:00–14:00 Sprechstunde",
