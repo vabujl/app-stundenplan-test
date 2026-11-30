@@ -1,0 +1,7 @@
+<h1>{{ tx.title }}</h1>
+
+{% include "_problem.html" %}
+
+{% if plan %}{% include "_woche.html" %}{% endif %}
+
+<p><a class="cta" href="{{ url('/') }}">{{ tx.back }}</a></p>

@@ -38,7 +38,7 @@ def test_startseite_englisch(client, as_student):
     assert response.status_code == 200
     html = response.text
     assert '<html lang="en">' in html
-    assert "<h1>Room finder</h1>" in html
+    assert "<h1>Timetable</h1>" in html
 
 
 def test_texte_in_beiden_sprachen():

@@ -1,0 +1,38 @@
+{# Wochenraster wie Raumzeit: Montag bis Freitag nebeneinander, 08 bis 20 Uhr. Je Tag eine Liste für Screenreader. #}
+<h2>{{ heading.format(name=plan.name, montag=montag_text) }}</h2>
+
+<nav class="actions woche__nav" aria-label="{{ tx.week_nav }}">
+  {% for key, href in nav %}
+  <a class="btn btn--secondary" href="{{ href }}">{{ tx[key] }}</a>
+  {% endfor %}
+</nav>
+
+<div class="woche-wrap">
+  <div class="woche">
+    <div class="woche__zeiten" aria-hidden="true">
+      {% for h in hours %}<div class="woche__stunde">{{ tx.hour.format(h="%02d" % h) }}</div>{% endfor %}
+    </div>
+    {% for col in columns %}
+    <section class="tag" aria-labelledby="tag-{{ loop.index }}">
+      <h3 class="tag__kopf" id="tag-{{ loop.index }}">
+        <span aria-hidden="true">{{ tx.weekdays[loop.index0] }}, {{ col.datum.strftime("%d.%m.") }}</span>
+        <span class="visually-hidden">{{ tx.weekdays_long[loop.index0] }}, {{ col.datum.strftime("%d.%m.%Y") }}</span>
+      </h3>
+      {% if col.blocks %}
+      <ol class="tag__raster spuren-{{ col.lanes }}">
+        {% for b in col.blocks %}
+        <li class="termin z-a{{ b.start_line }} z-e{{ b.end_line }} spur-{{ b.lane }}">
+          <span class="termin__zeit">{{ b.beginn }}–{{ b.ende }}</span>
+          <strong class="termin__name">{{ b.veranstaltung }}</strong>
+          {% if b.kuerzel %}<span class="termin__kuerzel">{{ b.kuerzel }}</span>{% endif %}
+          {% if b.raeume %}<span class="termin__raeume">[{% for r in b.raeume %}<a href="{{ url('/raum/' ~ r) }}?datum={{ plan.montag }}" aria-label="{{ tx.room_link.format(raum=r) }}">{{ r }}</a>{% if not loop.last %}, {% endif %}{% endfor %}]</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="tag__leer"><span class="visually-hidden">{{ tx.no_entries }}</span></p>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</div>

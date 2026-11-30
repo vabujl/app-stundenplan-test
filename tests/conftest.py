@@ -43,3 +43,15 @@ def client() -> TestClient:
 @pytest.fixture
 def as_student():
     return {"X-Portal-Assertion": make_token(), "Accept": "text/html"}
+
+
+@pytest.fixture(autouse=True)
+def raumzeit():
+    """Raumzeit ohne Adapter: Testdaten aus platform_sdk/adapters/raumzeit/fixtures/testdaten.json."""
+    from datetime import date
+
+    from platform_sdk.adapters.raumzeit.testing import FakeRaumzeit
+
+    fake = FakeRaumzeit(heute=date(2026, 12, 2)).install(portal)
+    yield fake
+    fake.uninstall()

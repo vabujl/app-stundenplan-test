@@ -1,12 +1,14 @@
-"""Raumsuche (HKA-121): freie Räume eines Gebäudes für einen Zeitraum und die Belegung eines Raums an einem Tag.
+"""Stundenplan (HKA-121): Wochenpläne aus Raumzeit, aufgebaut wie die Seite „Stundenpläne“ von Raumzeit.
 
-Daten nur über ``portal.adapters.raumzeit`` (Beschreibung: ``platform_sdk/adapters/raumzeit/README.md``). Nichts wird
-gespeichert; jede Anfrage holt die Daten neu.
+Auswahl Fakultät → Studiengang → Fachsemester, Wochennavigation (4 Wochen zurück, Vorwoche, diese Woche, nächste
+Woche, 4 Wochen vor) und das Wochenraster Montag bis Freitag. Ein Klick auf einen Raum zeigt dessen Wochenplan.
+Daten nur über ``portal.adapters.raumzeit`` (``platform_sdk/adapters/raumzeit/README.md``); nichts wird gespeichert.
 """
 
-import re
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
@@ -15,88 +17,80 @@ from fastapi.templating import Jinja2Templates
 from platform_sdk import AdapterError, Portal, User
 from platform_sdk.adapters import transport
 from platform_sdk.adapters.raumzeit import errors
+from platform_sdk.adapters.raumzeit.models import Day, WeekPlan
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")  # autoescape ist an
 
-# Eingaben wie in platform_sdk/adapters/raumzeit/README.md („Formate der Eingaben“)
-BUILDING = re.compile(r"[A-Za-z]{1,4}")
-ROOM = re.compile(r"[A-Za-z]{1,4}-[A-Za-z0-9.]{1,10}")
-TIME = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+# Raster wie Raumzeit: 08 bis 20 Uhr in Schritten von 15 Minuten (Klassen z-a…/z-e… in app.css)
+FIRST_HOUR, LAST_HOUR, STEP = 8, 20, 15
+SLOTS = (LAST_HOUR - FIRST_HOUR) * 60 // STEP
+MAX_LANES = 4  # nebeneinander liegende Termine an einem Tag (Klassen spuren-1…4, spur-1…4)
 
 # Alle Texte der Seite auf Deutsch und Englisch (Regel R-UI-7); portal.language(request) nennt die Sprache der Person.
 TEXTS = {
     "de": {
-        "title": "Raumsuche",
-        "lead": "Finden Sie freie Räume in einem Gebäude und sehen Sie, wann ein Raum belegt ist.",
-        "building": "Gebäude",
-        "building_hint": "Kürzel aus dem Raumnamen, zum Beispiel E für E-103 oder LI für LI-U16.",
-        "day": "Tag",
-        "from": "Von",
-        "to": "Bis",
-        "required": "(Pflichtfeld)",
-        "search": "Freie Räume suchen",
-        "check": "Bitte prüfen Sie Ihre Eingaben",
-        "building_invalid": "Bitte geben Sie ein Gebäude mit 1 bis 4 Buchstaben ein, zum Beispiel E.",
-        "day_invalid": "Bitte wählen Sie einen Tag.",
-        "time_invalid": "Bitte geben Sie eine Uhrzeit wie 10:00 ein.",
-        "period_invalid": "Der Beginn muss vor dem Ende liegen. Bitte ändern Sie die Uhrzeiten.",
-        "free_title": "Freie Räume in Gebäude {gebaeude} am {datum}, {von} bis {bis} Uhr",
-        "free_none": "In diesem Zeitraum ist kein Raum frei. Bitte wählen Sie eine andere Zeit oder ein anderes "
-        "Gebäude.",
-        "room": "Raum",
-        "name": "Bezeichnung",
-        "kind": "Art",
-        "seats": "Plätze",
-        "unknown": "unbekannt",
-        "bookings_link": "Belegung des Tages",
-        "bookings_title": "Belegung von {raum} am {datum}",
-        "bookings_none": "An diesem Tag ist der Raum nicht belegt.",
-        "start": "Beginn",
-        "end": "Ende",
-        "event": "Veranstaltung",
-        "back": "Zurück zur Suche",
-        "building_not_found": "Im Gebäude {gebaeude} gibt es keine Räume. Bitte prüfen Sie das Kürzel.",
-        "room_not_found": "Den Raum {raum} gibt es nicht. Bitte wählen Sie einen Raum aus der Suche.",
-        "not_released": "Der Belegungsplan ist in Raumzeit noch nicht freigegeben. Bitte versuchen Sie es später "
-        "erneut oder wählen Sie ein anderes Gebäude.",
+        "title": "Stundenplan",
+        "lead": "Stundenpläne aus Raumzeit: Wählen Sie Fakultät, Studiengang und Fachsemester.",
+        "faculty": "Fakultät",
+        "faculty_all": "Alle Fakultäten",
+        "course": "Studiengang",
+        "course_choose": "Bitte wählen",
+        "semester": "Fachsemester",
+        "date": "Datum",
+        "show": "Anzeigen",
+        "week_nav": "Woche wählen",
+        "back4": "4 Wochen zurück",
+        "back1": "Vorige Woche",
+        "today": "Diese Woche",
+        "next1": "Nächste Woche",
+        "next4": "4 Wochen vor",
+        "plan_semester": "Stundenplan {name}, Woche vom {montag}",
+        "plan_room": "Raum {name}, Woche vom {montag}",
+        "hour": "{h} Uhr",
+        "no_entries": "Keine Termine",
+        "rooms": "Raum",
+        "room_link": "Wochenplan von Raum {raum}",
+        "back": "Zurück zum Stundenplan",
+        "weekdays": ["Mo.", "Di.", "Mi.", "Do.", "Fr."],
+        "weekdays_long": ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"],
+        "not_found_semester": "Das Fachsemester {name} gibt es in Raumzeit nicht. Bitte wählen Sie ein anderes.",
+        "not_found_course": "Den Studiengang {name} gibt es in Raumzeit nicht. Bitte wählen Sie einen anderen.",
+        "not_found_room": "Den Raum {name} gibt es in Raumzeit nicht. Bitte wählen Sie einen Raum aus einem Plan.",
+        "not_released": "Der Stundenplan ist in Raumzeit noch nicht freigegeben. Bitte versuchen Sie es später erneut.",
         "unavailable": "Raumzeit ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut.",
         "app_error": "In dieser Anwendung ist ein Fehler aufgetreten. Wenn das wieder passiert, nennen Sie bitte "
         "die Vorgangsnummer.",
         "request_id": "Vorgangsnummer",
     },
     "en": {
-        "title": "Room finder",
-        "lead": "Find free rooms in a building and see when a room is booked.",
-        "building": "Building",
-        "building_hint": "Code from the room name, for example E for E-103 or LI for LI-U16.",
-        "day": "Day",
-        "from": "From",
-        "to": "To",
-        "required": "(required)",
-        "search": "Find free rooms",
-        "check": "Please check your entries",
-        "building_invalid": "Please enter a building with 1 to 4 letters, for example E.",
-        "day_invalid": "Please choose a day.",
-        "time_invalid": "Please enter a time like 10:00.",
-        "period_invalid": "The start must be before the end. Please change the times.",
-        "free_title": "Free rooms in building {gebaeude} on {datum}, {von} to {bis}",
-        "free_none": "No room is free at this time. Please choose another time or another building.",
-        "room": "Room",
-        "name": "Name",
-        "kind": "Type",
-        "seats": "Seats",
-        "unknown": "unknown",
-        "bookings_link": "Bookings of the day",
-        "bookings_title": "Bookings of {raum} on {datum}",
-        "bookings_none": "The room is not booked on this day.",
-        "start": "Start",
-        "end": "End",
-        "event": "Event",
-        "back": "Back to the search",
-        "building_not_found": "There are no rooms in building {gebaeude}. Please check the code.",
-        "room_not_found": "Room {raum} does not exist. Please choose a room from the search.",
-        "not_released": "The timetable has not been released in Raumzeit yet. Please try again later or choose "
-        "another building.",
+        "title": "Timetable",
+        "lead": "Timetables from Raumzeit: choose faculty, course of study and semester group.",
+        "faculty": "Faculty",
+        "faculty_all": "All faculties",
+        "course": "Course of study",
+        "course_choose": "Please choose",
+        "semester": "Semester group",
+        "date": "Date",
+        "show": "Show",
+        "week_nav": "Choose week",
+        "back4": "4 weeks back",
+        "back1": "Previous week",
+        "today": "This week",
+        "next1": "Next week",
+        "next4": "4 weeks ahead",
+        "plan_semester": "Timetable {name}, week of {montag}",
+        "plan_room": "Room {name}, week of {montag}",
+        "hour": "{h}:00",
+        "no_entries": "No events",
+        "rooms": "Room",
+        "room_link": "Weekly plan of room {raum}",
+        "back": "Back to the timetable",
+        "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+        "weekdays_long": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+        "not_found_semester": "Semester group {name} does not exist in Raumzeit. Please choose another one.",
+        "not_found_course": "Course of study {name} does not exist in Raumzeit. Please choose another one.",
+        "not_found_room": "Room {name} does not exist in Raumzeit. Please choose a room from a timetable.",
+        "not_released": "The timetable has not been released in Raumzeit yet. Please try again later.",
         "unavailable": "Raumzeit cannot be reached right now. Please try again later.",
         "app_error": "An error occurred in this app. If it happens again, please give the reference number.",
         "request_id": "Reference number",
@@ -104,20 +98,70 @@ TEXTS = {
 }
 
 
-def format_day(iso: str, language: str) -> str:
-    """``"2026-11-30"`` → ``"30.11.2026"`` (Deutsch) bzw. ``"30/11/2026"`` (Englisch)."""
-    day = date.fromisoformat(iso)
+@dataclass(frozen=True)
+class Block:
+    """Ein Termin im Raster: Zeile von/bis (Raster-Linien), Spur bei Überschneidung."""
+
+    beginn: str
+    ende: str
+    veranstaltung: str
+    kuerzel: str | None
+    raeume: list[str]
+    start_line: int
+    end_line: int
+    lane: int
+
+
+@dataclass(frozen=True)
+class Column:
+    datum: date
+    blocks: list[Block]
+    lanes: int
+
+
+def _line(clock: str) -> int:
+    """``"10:15"`` → Raster-Linie (1 = 08:00), begrenzt auf das Raster."""
+    hours, minutes = map(int, clock.split(":"))
+    slot = round(((hours - FIRST_HOUR) * 60 + minutes) / STEP)
+    return min(max(slot, 0), SLOTS) + 1
+
+
+def column(day: Day) -> Column:
+    """Termine eines Tages auf Spuren verteilen (wie Raumzeit: sich überschneidende Termine nebeneinander)."""
+    lane_ends: list[int] = []
+    blocks = []
+    for entry in day.termine:
+        start, end = _line(entry.beginn), max(_line(entry.ende), _line(entry.beginn) + 1)
+        lane = next((i for i, last in enumerate(lane_ends) if last <= start), len(lane_ends))
+        if lane == len(lane_ends):
+            lane_ends.append(end)
+        else:
+            lane_ends[lane] = end
+        blocks.append(
+            Block(
+                entry.beginn,
+                entry.ende,
+                entry.veranstaltung,
+                entry.kuerzel,
+                list(entry.raeume),
+                start,
+                end,
+                min(lane, MAX_LANES - 1) + 1,
+            )
+        )
+    return Column(date.fromisoformat(day.datum), blocks, min(max(len(lane_ends), 1), MAX_LANES))
+
+
+def format_day(day: date, language: str) -> str:
     return day.strftime("%d.%m.%Y" if language == "de" else "%d/%m/%Y")
 
 
-def problem_for(err: AdapterError, tx: dict[str, str], **values: str) -> dict[str, object]:
+def problem_for(err: AdapterError, tx: dict, key: str, name: str) -> dict[str, object]:
     """Eigener Text je ``type`` (Fehler-Tabelle in der README von Raumzeit, Regel R-SCHN-3)."""
     if err.type == errors.NOT_FOUND:
-        text = tx["room_not_found" if "raum" in values else "building_not_found"].format(**values)
+        text = tx[key].format(name=name)
     elif err.type == errors.NOT_RELEASED:
         text = tx["not_released"]
-    elif err.type == errors.INVALID:
-        text = tx["period_invalid"]
     elif transport.category(err) == "technical":
         text = tx["unavailable"]
     else:  # Aufruf-Fehler wie scope-not-granted: Fehler in der App
@@ -132,22 +176,11 @@ def problem_status(err: AdapterError) -> int:
     return 503 if category == "technical" else 500
 
 
-def check_search(params: dict[str, str], tx: dict[str, str]) -> tuple[dict[str, str], date | None]:
-    """Eingaben der Suche prüfen; Fehler je Feld (Id des Felds → Text)."""
-    problems: dict[str, str] = {}
-    if not BUILDING.fullmatch(params["gebaeude"]):
-        problems["gebaeude"] = tx["building_invalid"]
+def parse_day(value: str) -> date | None:
     try:
-        day = date.fromisoformat(params["datum"])
+        return date.fromisoformat(value) if value else None
     except ValueError:
-        day = None
-        problems["datum"] = tx["day_invalid"]
-    for field in ("von", "bis"):
-        if not TIME.fullmatch(params[field]):
-            problems[field] = tx["time_invalid"]
-    if "von" not in problems and "bis" not in problems and params["von"] >= params["bis"]:
-        problems["bis"] = tx["period_invalid"]
-    return problems, day
+        return None
 
 
 def build_router(portal: Portal) -> APIRouter:
@@ -156,69 +189,101 @@ def build_router(portal: Portal) -> APIRouter:
     async def page(request: Request, user: User, template: str, status: int = 200, **context) -> HTMLResponse:
         language = portal.language(request)
         tx = TEXTS[language]
+        plan: WeekPlan | None = context.get("plan")
+        extra = {}
+        if plan is not None:
+            extra = {
+                "columns": [column(day) for day in plan.tage],
+                "montag_text": format_day(date.fromisoformat(plan.montag), language),
+            }
         body = templates.get_template(template).render(
-            tx=tx, url=portal.url, day=lambda iso: format_day(iso, language), **context
+            tx=tx, url=portal.url, hours=range(FIRST_HOUR, LAST_HOUR), **extra, **context
         )
         html = await portal.layout(title=tx["title"], body=body, current=portal.url("/"), user=user)
         return HTMLResponse(html, status_code=status)
 
+    def week_links(path: str, params: dict[str, str], monday: date) -> list[tuple[str, str]]:
+        """Wochennavigation wie Raumzeit: (Schlüssel des Texts, Adresse)."""
+
+        def link(day: date | None) -> str:
+            query = {k: v for k, v in params.items() if v} | ({"datum": day.isoformat()} if day else {})
+            return portal.url(path) + ("?" + urlencode(query) if query else "")
+
+        return [
+            ("back4", link(monday - timedelta(weeks=4))),
+            ("back1", link(monday - timedelta(weeks=1))),
+            ("today", link(None)),
+            ("next1", link(monday + timedelta(weeks=1))),
+            ("next4", link(monday + timedelta(weeks=4))),
+        ]
+
     @router.get("/", response_class=HTMLResponse)
-    async def search(
+    async def timetable(
         request: Request,
         user: User = Depends(portal.user),
-        gebaeude: str = "",
+        fakultaet: str = "",
+        studiengang: str = "",
+        fachsemester: str = "",
         datum: str = "",
-        von: str = "",
-        bis: str = "",
     ) -> HTMLResponse:
         tx = TEXTS[portal.language(request)]
-        params = {
-            "gebaeude": gebaeude.strip().upper(),
-            "datum": datum or date.today().isoformat(),
-            "von": von or "10:00",
-            "bis": bis or "12:00",
+        day = parse_day(datum)
+        context: dict = {
+            "choice": {
+                "fakultaet": fakultaet,
+                "studiengang": studiengang,
+                "fachsemester": fachsemester,
+                "datum": (day or date.today()).isoformat(),
+            },
+            "faculties": [],
+            "courses": [],
+            "semesters": [],
         }
-        if not gebaeude and not datum and not von and not bis:  # erster Aufruf: nur das Formular
-            return await page(request, user, "suche.html", params=params, problems={})
-        problems, day = check_search(params, tx)
-        if problems:
-            return await page(request, user, "suche.html", 400, params=params, problems=problems)
         try:
-            free = await portal.adapters.raumzeit.free_rooms(params["gebaeude"], day, params["von"], params["bis"])
+            all_courses = (await portal.adapters.raumzeit.courses()).studiengaenge
+            context["faculties"] = sorted({c.fakultaet for c in all_courses})
+            if fakultaet not in context["faculties"]:
+                fakultaet = context["choice"]["fakultaet"] = ""
+            context["courses"] = [c for c in all_courses if not fakultaet or c.fakultaet == fakultaet]
+            if studiengang and studiengang not in {c.kuerzel for c in context["courses"]}:
+                problem = {"text": tx["not_found_course"].format(name=studiengang), "request_id": None}
+                return await page(request, user, "plan.html", 404, problem=problem, **context)
+            if not studiengang:
+                return await page(request, user, "plan.html", **context)
+            context["semesters"] = (await portal.adapters.raumzeit.course_semesters(studiengang)).fachsemester
+            if not fachsemester or fachsemester not in context["semesters"]:
+                context["choice"]["fachsemester"] = ""
+                return await page(request, user, "plan.html", **context)
+            plan = await portal.adapters.raumzeit.semester_plan(fachsemester, day)
         except AdapterError as err:
+            name = fachsemester or studiengang
+            key = "not_found_semester" if fachsemester else "not_found_course"
             return await page(
-                request,
-                user,
-                "suche.html",
-                problem_status(err),
-                params=params,
-                problems={},
-                problem=problem_for(err, tx, gebaeude=params["gebaeude"]),
+                request, user, "plan.html", problem_status(err), problem=problem_for(err, tx, key, name), **context
             )
-        return await page(request, user, "suche.html", params=params, problems={}, result=free)
+        params = {"fakultaet": fakultaet, "studiengang": studiengang, "fachsemester": fachsemester}
+        nav = week_links("/", params, date.fromisoformat(plan.montag))
+        heading = tx["plan_semester"]
+        return await page(request, user, "plan.html", plan=plan, nav=nav, heading=heading, **context)
 
     @router.get("/raum/{raum}", response_class=HTMLResponse)
-    async def bookings(request: Request, raum: str, user: User = Depends(portal.user), datum: str = "") -> HTMLResponse:
+    async def room(request: Request, raum: str, user: User = Depends(portal.user), datum: str = "") -> HTMLResponse:
         tx = TEXTS[portal.language(request)]
         try:
-            day = date.fromisoformat(datum) if datum else date.today()
-        except ValueError:
-            day = date.today()
-        if not ROOM.fullmatch(raum):
-            problem = {"text": tx["room_not_found"].format(raum=raum), "request_id": None}
-            return await page(request, user, "belegung.html", 404, raum=raum, datum=day.isoformat(), problem=problem)
-        try:
-            plan = await portal.adapters.raumzeit.bookings(raum, day)
+            plan = await portal.adapters.raumzeit.room_plan(raum, parse_day(datum))
+        except ValueError:  # Raumname im falschen Format: wie unbekannt, ohne Aufruf
+            problem = {"text": tx["not_found_room"].format(name=raum), "request_id": None}
+            return await page(request, user, "raum.html", 404, raum=raum, problem=problem)
         except AdapterError as err:
             return await page(
                 request,
                 user,
-                "belegung.html",
+                "raum.html",
                 problem_status(err),
                 raum=raum,
-                datum=day.isoformat(),
-                problem=problem_for(err, tx, raum=raum),
+                problem=problem_for(err, tx, "not_found_room", raum),
             )
-        return await page(request, user, "belegung.html", raum=raum, datum=day.isoformat(), plan=plan)
+        nav = week_links(f"/raum/{raum}", {}, date.fromisoformat(plan.montag))
+        return await page(request, user, "raum.html", raum=raum, plan=plan, nav=nav, heading=tx["plan_room"])
 
     return router

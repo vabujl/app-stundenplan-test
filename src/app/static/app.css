@@ -1,1 +1,167 @@
 /* Eigenes CSS der App. Nur Variablen des Portals (var(--…)), keine Farbwerte. Skill „design“. */
+
+/* Auswahl wie Raumzeit: Fakultät, Studiengang, Fachsemester, Datum nebeneinander */
+.auswahl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--s-6); }
+.auswahl .field { flex: 1 1 12rem; margin-bottom: var(--s-4); }
+.auswahl .actions { margin-bottom: var(--s-4); }
+
+.woche__nav { margin-bottom: var(--s-6); }
+
+/* Wochenraster: Spalte für Uhrzeiten, dann Montag bis Freitag; 1 Stunde = 4 Zeilen à 15 Minuten */
+.woche-wrap { max-width: 100%; overflow-x: auto; margin-bottom: var(--s-8); }
+.woche {
+  --zeile: 1.25rem;
+  display: grid;
+  grid-template-columns: 4rem repeat(5, minmax(9rem, 1fr));
+  min-width: 52rem;
+  border-top: 1px solid var(--border-soft);
+}
+.woche__zeiten { padding-top: var(--s-8); }
+.woche__stunde {
+  height: calc(4 * var(--zeile));
+  padding-right: var(--s-2);
+  color: var(--ink-muted);
+  font-size: .8125rem;
+  text-align: right;
+}
+.tag { border-left: 1px solid var(--border-soft); }
+.tag__kopf {
+  height: var(--s-8);
+  margin: 0;
+  padding: var(--s-1) var(--s-2);
+  border-bottom: 1px solid var(--border-soft);
+  font-size: var(--fs-0);
+  text-align: center;
+}
+.tag__raster, .tag__leer {
+  display: grid;
+  grid-template-rows: repeat(48, var(--zeile));
+  gap: 0 var(--s-1);
+  margin: 0;
+  padding: 0 var(--s-1);
+  list-style: none;
+  background-image: linear-gradient(var(--border-soft) 1px, transparent 1px);
+  background-size: 100% calc(4 * var(--zeile));
+}
+.tag__leer { height: calc(48 * var(--zeile)); }
+.termin {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  margin: 1px 0;
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--border-ui);
+  background: var(--bg);
+  font-size: .75rem;
+  line-height: 1.3;
+}
+.termin__zeit, .termin__kuerzel { color: var(--ink-muted); }
+.termin__name { font-weight: 700; }
+.termin__kuerzel { overflow-wrap: anywhere; }
+
+/* Lage im Raster (aus views.py: Zeile von/bis, Spur bei Überschneidung) */
+.z-a1{grid-row-start:1}
+.z-a2{grid-row-start:2}
+.z-a3{grid-row-start:3}
+.z-a4{grid-row-start:4}
+.z-a5{grid-row-start:5}
+.z-a6{grid-row-start:6}
+.z-a7{grid-row-start:7}
+.z-a8{grid-row-start:8}
+.z-a9{grid-row-start:9}
+.z-a10{grid-row-start:10}
+.z-a11{grid-row-start:11}
+.z-a12{grid-row-start:12}
+.z-a13{grid-row-start:13}
+.z-a14{grid-row-start:14}
+.z-a15{grid-row-start:15}
+.z-a16{grid-row-start:16}
+.z-a17{grid-row-start:17}
+.z-a18{grid-row-start:18}
+.z-a19{grid-row-start:19}
+.z-a20{grid-row-start:20}
+.z-a21{grid-row-start:21}
+.z-a22{grid-row-start:22}
+.z-a23{grid-row-start:23}
+.z-a24{grid-row-start:24}
+.z-a25{grid-row-start:25}
+.z-a26{grid-row-start:26}
+.z-a27{grid-row-start:27}
+.z-a28{grid-row-start:28}
+.z-a29{grid-row-start:29}
+.z-a30{grid-row-start:30}
+.z-a31{grid-row-start:31}
+.z-a32{grid-row-start:32}
+.z-a33{grid-row-start:33}
+.z-a34{grid-row-start:34}
+.z-a35{grid-row-start:35}
+.z-a36{grid-row-start:36}
+.z-a37{grid-row-start:37}
+.z-a38{grid-row-start:38}
+.z-a39{grid-row-start:39}
+.z-a40{grid-row-start:40}
+.z-a41{grid-row-start:41}
+.z-a42{grid-row-start:42}
+.z-a43{grid-row-start:43}
+.z-a44{grid-row-start:44}
+.z-a45{grid-row-start:45}
+.z-a46{grid-row-start:46}
+.z-a47{grid-row-start:47}
+.z-a48{grid-row-start:48}
+.z-e2{grid-row-end:2}
+.z-e3{grid-row-end:3}
+.z-e4{grid-row-end:4}
+.z-e5{grid-row-end:5}
+.z-e6{grid-row-end:6}
+.z-e7{grid-row-end:7}
+.z-e8{grid-row-end:8}
+.z-e9{grid-row-end:9}
+.z-e10{grid-row-end:10}
+.z-e11{grid-row-end:11}
+.z-e12{grid-row-end:12}
+.z-e13{grid-row-end:13}
+.z-e14{grid-row-end:14}
+.z-e15{grid-row-end:15}
+.z-e16{grid-row-end:16}
+.z-e17{grid-row-end:17}
+.z-e18{grid-row-end:18}
+.z-e19{grid-row-end:19}
+.z-e20{grid-row-end:20}
+.z-e21{grid-row-end:21}
+.z-e22{grid-row-end:22}
+.z-e23{grid-row-end:23}
+.z-e24{grid-row-end:24}
+.z-e25{grid-row-end:25}
+.z-e26{grid-row-end:26}
+.z-e27{grid-row-end:27}
+.z-e28{grid-row-end:28}
+.z-e29{grid-row-end:29}
+.z-e30{grid-row-end:30}
+.z-e31{grid-row-end:31}
+.z-e32{grid-row-end:32}
+.z-e33{grid-row-end:33}
+.z-e34{grid-row-end:34}
+.z-e35{grid-row-end:35}
+.z-e36{grid-row-end:36}
+.z-e37{grid-row-end:37}
+.z-e38{grid-row-end:38}
+.z-e39{grid-row-end:39}
+.z-e40{grid-row-end:40}
+.z-e41{grid-row-end:41}
+.z-e42{grid-row-end:42}
+.z-e43{grid-row-end:43}
+.z-e44{grid-row-end:44}
+.z-e45{grid-row-end:45}
+.z-e46{grid-row-end:46}
+.z-e47{grid-row-end:47}
+.z-e48{grid-row-end:48}
+.z-e49{grid-row-end:49}
+.spuren-1{grid-template-columns:repeat(1,minmax(0,1fr))}
+.spuren-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.spuren-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.spuren-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.spur-1{grid-column:1}
+.spur-2{grid-column:2}
+.spur-3{grid-column:3}
+.spur-4{grid-column:4}

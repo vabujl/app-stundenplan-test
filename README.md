@@ -1,26 +1,33 @@
-# app-raumsuche-test – Test-App „Raumsuche“ (HKA-121)
+# app-stundenplan-test – Test-App „Stundenplan“ (HKA-121)
 
-Test-App für das Portal, gebaut aus dem Golden Master Python. Sie zeigt freie Räume eines Gebäudes für einen
-Zeitraum und die Belegung eines Raums an einem Tag. Die Daten kommen nur über `portal.adapters.raumzeit`
+Test-App für das Portal, gebaut aus dem Golden Master Python. Sie zeigt Stundenpläne aus Raumzeit so, wie die Seite
+„Stundenpläne“ von Raumzeit sie zeigt: Auswahl Fakultät → Studiengang → Fachsemester, Wochenraster Montag bis
+Freitag (08 bis 20 Uhr) und Wochennavigation (4 Wochen zurück, vorige Woche, diese Woche, nächste Woche, 4 Wochen
+vor). Ein Klick auf einen Raum zeigt dessen Wochenplan. Die Daten kommen nur über `portal.adapters.raumzeit`
 (Portal-SDK ab 1.5.0-dev, Beschreibung in `platform_sdk/adapters/raumzeit/README.md`); im Manifest steht dafür
 `"adapters": ["raumzeit:read"]`.
 
 | Seite | Inhalt |
 |---|---|
-| `/` | Formular (Gebäude, Tag, von, bis); mit Eingaben die Tabelle der freien Räume |
-| `/raum/<raum>?datum=JJJJ-MM-TT` | Belegung des Raums an diesem Tag |
+| `/?fakultaet=…&studiengang=…&fachsemester=…&datum=JJJJ-MM-TT` | Auswahl und Wochenplan des Fachsemesters |
+| `/raum/<raum>?datum=JJJJ-MM-TT` | Wochenplan des Raums |
 
-Fehler zeigt die App mit eigenem Text je `type` auf Deutsch und Englisch: unbekannter Raum oder unbekanntes Gebäude
-(404), Plan nicht freigegeben (423), Raumzeit nicht erreichbar (503, mit Vorgangsnummer).
+Entscheidungen:
+
+- Nur, was Raumzeit kann. Eine Suche nach freien Räumen gibt es nicht, weil Raumzeit sie nicht hat.
+- Pläne von Lehrenden gibt es nicht: Sie zeigen Personen.
+- Das Raster steht ohne Inline-Styles in `src/app/static/app.css` (Klassen `z-a…`, `z-e…`, `spur-…`). Für
+  Screenreader ist jeder Tag eine Liste von Terminen mit Überschrift.
+- Fehler zeigt die App mit eigenem Text je `type`: unbekannt (404), Plan nicht freigegeben (423), Raumzeit nicht
+  erreichbar (503, mit Vorgangsnummer).
 
 ## Testanleitung (AK3, AK4)
 
 1. `make dev` und <http://localhost:8080> öffnen, als `student-test` anmelden. Ohne Adapter liefert das SDK feste
-   Testdaten (Gebäude E, LI, M; Belegung jede Woche gleich).
-2. Gebäude `E`, einen Montag, 10:00 bis 12:00 suchen: nur `E-102` ist frei.
-3. Bei `E-102` „Belegung des Tages“ öffnen.
-4. Fehlerfälle: Gebäude `M` suchen (Plan von `M-U11` nicht freigegeben, 423), `/raum/X-999` öffnen (404).
-5. Dasselbe auf Englisch (Sprache im Portal umstellen oder Browser auf Englisch).
+   Testdaten (Studiengänge INFB, WIIB, MABB; jede Woche dieselben Termine).
+2. Fakultät `IWI`, Studiengang „Informatik (B)“ wählen, „Anzeigen“; dann Fachsemester `INFB.1.A`, „Anzeigen“.
+3. Mit den Knöpfen die Woche wechseln, auf einen Raum wie `E-101` klicken.
+4. Fehlerfälle: `MABB.1` (Plan nicht freigegeben, 423), `/raum/X-999` (404).
 
 Mit Gateway und Adapter (Profil `sim` im Adapter-Repository, `RAUMZEIT_*` in der `.env`) kommen die Daten aus der
 Raumzeit-Simulation; die App bleibt gleich.

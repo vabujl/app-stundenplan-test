@@ -1,9 +1,9 @@
 {
-  "slug": "raumsuche",
-  "name": "Raumsuche",
-  "name_en": "Room finder",
+  "slug": "stundenplan-test",
+  "name": "Stundenplan",
+  "name_en": "Timetable",
   "category": "Sonstiges",
-  "menu": { "label": "Raumsuche", "label_en": "Room finder", "icon": "room" },
+  "menu": { "label": "Stundenplan", "label_en": "Timetable", "icon": "calendar" },
   "roles": ["student"],
   "adapters": ["raumzeit:read"],
   "version": "0.1.0"
