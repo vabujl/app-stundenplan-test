@@ -22,21 +22,40 @@ def test_manifest_nennt_genau_raumzeit_read():
     assert manifest["adapters"] == ["raumzeit:read"]
 
 
-def test_auswahl_fakultaet_studiengang_fachsemester(client, as_student, raumzeit):
+def test_sofort_ein_plan_wie_raumzeit(client, as_student):
+    """Ohne Wahl: erste Fakultät, erster Studiengang, erstes Fachsemester, diese Woche."""
     html = client.get("/", headers=as_student).text
-    assert '<option value="IWI">IWI</option>' in html and '<option value="MMT">MMT</option>' in html
-    assert "Maschinenbau (B)" in html and 'id="fachsemester"' not in html  # erst nach Wahl des Studiengangs
-    html = client.get("/", params={"fakultaet": "IWI"}, headers=as_student).text
-    assert "Wirtschaftsinformatik (B)" in html and "Maschinenbau (B)" not in html
-    html = client.get("/", params={"fakultaet": "IWI", "studiengang": "INFB"}, headers=as_student).text
-    assert '<option value="INFB.1.A">INFB.1.A</option>' in html and "termin__zeit" not in html
+    assert '<option value="IWI" selected>Informatik und Wirtschaftsinformatik</option>' in html
+    assert '<option value="INFB" selected>Informatik (B)</option>' in html
+    assert '<option value="INFB.1.A" selected>INFB.1.A</option>' in html
+    assert "Maschinenbau (B)" not in html  # nur Studiengänge der gewählten Fakultät
+    assert rows(html)  # Plan der Woche vom 30.11.2026 (heute laut Fake: 02.12.2026)
+
+
+def test_wechsel_der_fakultaet_nimmt_ersten_studiengang(client, as_student):
+    params = {"fakultaet": "MMT", "studiengang": "INFB", "fachsemester": "INFB.1.A", "datum": "2026-11-30"}
+    html = client.get("/", params=params, headers=as_student).text
+    assert '<option value="MABB" selected>Maschinenbau (B)</option>' in html
+    assert '<option value="MABB.1" selected>MABB.1</option>' in html
+
+
+def test_wechsel_des_studiengangs_nimmt_erstes_fachsemester(client, as_student):
+    params = {"fakultaet": "IWI", "studiengang": "WIIB", "fachsemester": "INFB.1.A", "datum": "2026-11-30"}
+    html = client.get("/", params=params, headers=as_student).text
+    assert '<option value="WIIB.1.A" selected>WIIB.1.A</option>' in html
+    assert "Betriebswirtschaft (Beispiel)" in html
+
+
+def test_auswahl_laedt_sofort_neu(client, as_student):
+    html = client.get("/", headers=as_student).text
+    assert html.count("data-sofort") == 4 and 'src="/static/app.js"' in html
 
 
 def test_wochenplan_eines_fachsemesters(client, as_student):
     response = client.get("/", params=PLAN, headers=as_student)
     assert response.status_code == 200
     html = response.text
-    assert "Stundenplan INFB.1.A, Woche vom 30.11.2026" in html
+    assert "Stundenplan INFB.1.A, Woche vom 30.11.2026" in html  # Überschrift für Screenreader
     assert rows(html) == [
         "08:00–09:30 Grundlagen der Programmierung",
         "11:30–13:00 Mathematik für Testzwecke",
@@ -56,8 +75,22 @@ def test_wochennavigation_wie_raumzeit(client, as_student):
         ("Nächste Woche", "2026-12-07"),
         ("4 Wochen vor", "2026-12-28"),
     ):
-        assert re.search(rf'datum={datum}">{label}</a>', html), label
-    assert '"/?fakultaet=IWI&amp;studiengang=INFB&amp;fachsemester=INFB.1.A">Diese Woche</a>' in html
+        assert re.search(rf'datum={datum}" title="{label}"', html), label
+    assert '"/?fakultaet=IWI&amp;studiengang=INFB&amp;fachsemester=INFB.1.A" title="Diese Woche"' in html
+    assert '<input id="datum" name="datum" type="date" value="2026-12-02" data-sofort>' in html
+
+
+def test_heutiger_tag_hervorgehoben(client, as_student, monkeypatch):
+    import app.views as views
+
+    class Heute(views.date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 2)
+
+    monkeypatch.setattr(views, "date", Heute)
+    html = client.get("/", params=PLAN, headers=as_student).text
+    assert html.count("tag--heute") == 1 and 'tag tag--heute" aria-labelledby="tag-3"' in html
 
 
 def test_wochenplan_eines_raums(client, as_student):
@@ -112,11 +145,6 @@ def test_plan_nicht_freigegeben(client, as_student):
     assert response.status_code == 423
     assert "Der Stundenplan ist in Raumzeit noch nicht freigegeben." in response.text
     assert client.get("/raum/M-U11", headers=as_student).status_code == 423
-
-
-def test_studiengang_unbekannt(client, as_student):
-    response = client.get("/", params={"studiengang": "XXXB"}, headers=as_student)
-    assert response.status_code == 404 and "Den Studiengang XXXB gibt es in Raumzeit nicht." in response.text
 
 
 def test_raumzeit_nicht_erreichbar(client, as_student, raumzeit):

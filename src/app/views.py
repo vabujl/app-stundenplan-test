@@ -42,6 +42,7 @@ TEXTS = {
         "back4": "4 Wochen zurück",
         "back1": "Vorige Woche",
         "today": "Diese Woche",
+        "nav_symbols": {"back4": "«", "back1": "‹", "today": "⌖", "next1": "›", "next4": "»"},
         "next1": "Nächste Woche",
         "next4": "4 Wochen vor",
         "plan_semester": "Stundenplan {name}, Woche vom {montag}",
@@ -76,6 +77,7 @@ TEXTS = {
         "back4": "4 weeks back",
         "back1": "Previous week",
         "today": "This week",
+        "nav_symbols": {"back4": "«", "back1": "‹", "today": "⌖", "next1": "›", "next4": "»"},
         "next1": "Next week",
         "next4": "4 weeks ahead",
         "plan_semester": "Timetable {name}, week of {montag}",
@@ -117,6 +119,10 @@ class Column:
     datum: date
     blocks: list[Block]
     lanes: int
+
+    @property
+    def today(self) -> bool:
+        return self.datum == date.today()
 
 
 def _line(clock: str) -> int:
@@ -226,36 +232,32 @@ def build_router(portal: Portal) -> APIRouter:
         fachsemester: str = "",
         datum: str = "",
     ) -> HTMLResponse:
+        """Wie Raumzeit: immer ein Plan. Passt eine Wahl nicht (z. B. nach Wechsel der Fakultät), gilt die erste."""
         tx = TEXTS[portal.language(request)]
         day = parse_day(datum)
-        context: dict = {
-            "choice": {
-                "fakultaet": fakultaet,
-                "studiengang": studiengang,
-                "fachsemester": fachsemester,
-                "datum": (day or date.today()).isoformat(),
-            },
-            "faculties": [],
-            "courses": [],
-            "semesters": [],
-        }
+        context: dict = {"faculties": [], "courses": [], "semesters": [], "datum": (day or date.today()).isoformat()}
         try:
-            all_courses = (await portal.adapters.raumzeit.courses()).studiengaenge
-            context["faculties"] = sorted({c.fakultaet for c in all_courses})
-            if fakultaet not in context["faculties"]:
-                fakultaet = context["choice"]["fakultaet"] = ""
-            context["courses"] = [c for c in all_courses if not fakultaet or c.fakultaet == fakultaet]
-            if studiengang and studiengang not in {c.kuerzel for c in context["courses"]}:
-                problem = {"text": tx["not_found_course"].format(name=studiengang), "request_id": None}
-                return await page(request, user, "plan.html", 404, problem=problem, **context)
+            overview = await portal.adapters.raumzeit.courses()
+            context["faculties"] = overview.fakultaeten
+            codes = [f.kuerzel for f in overview.fakultaeten]
+            course_faculty = {c.kuerzel: c.fakultaet for c in overview.studiengaenge}
+            if fakultaet not in codes:
+                fakultaet = course_faculty.get(studiengang) or (codes[0] if codes else "")
+            context["courses"] = [c for c in overview.studiengaenge if c.fakultaet == fakultaet]
+            if studiengang not in {c.kuerzel for c in context["courses"]}:
+                studiengang = context["courses"][0].kuerzel if context["courses"] else ""
+            context["choice"] = {"fakultaet": fakultaet, "studiengang": studiengang, "fachsemester": ""}
             if not studiengang:
                 return await page(request, user, "plan.html", **context)
             context["semesters"] = (await portal.adapters.raumzeit.course_semesters(studiengang)).fachsemester
-            if not fachsemester or fachsemester not in context["semesters"]:
-                context["choice"]["fachsemester"] = ""
+            if fachsemester not in context["semesters"]:
+                fachsemester = context["semesters"][0] if context["semesters"] else ""
+            context["choice"]["fachsemester"] = fachsemester
+            if not fachsemester:
                 return await page(request, user, "plan.html", **context)
             plan = await portal.adapters.raumzeit.semester_plan(fachsemester, day)
         except AdapterError as err:
+            context.setdefault("choice", {"fakultaet": fakultaet, "studiengang": studiengang, "fachsemester": ""})
             name = fachsemester or studiengang
             key = "not_found_semester" if fachsemester else "not_found_course"
             return await page(
@@ -263,8 +265,7 @@ def build_router(portal: Portal) -> APIRouter:
             )
         params = {"fakultaet": fakultaet, "studiengang": studiengang, "fachsemester": fachsemester}
         nav = week_links("/", params, date.fromisoformat(plan.montag))
-        heading = tx["plan_semester"]
-        return await page(request, user, "plan.html", plan=plan, nav=nav, heading=heading, **context)
+        return await page(request, user, "plan.html", plan=plan, nav=nav, heading=tx["plan_semester"], **context)
 
     @router.get("/raum/{raum}", response_class=HTMLResponse)
     async def room(request: Request, raum: str, user: User = Depends(portal.user), datum: str = "") -> HTMLResponse:
@@ -273,7 +274,7 @@ def build_router(portal: Portal) -> APIRouter:
             plan = await portal.adapters.raumzeit.room_plan(raum, parse_day(datum))
         except ValueError:  # Raumname im falschen Format: wie unbekannt, ohne Aufruf
             problem = {"text": tx["not_found_room"].format(name=raum), "request_id": None}
-            return await page(request, user, "raum.html", 404, raum=raum, problem=problem)
+            return await page(request, user, "raum.html", 404, raum=raum, problem=problem, datum=datum)
         except AdapterError as err:
             return await page(
                 request,
@@ -281,9 +282,12 @@ def build_router(portal: Portal) -> APIRouter:
                 "raum.html",
                 problem_status(err),
                 raum=raum,
+                datum=datum,
                 problem=problem_for(err, tx, "not_found_room", raum),
             )
         nav = week_links(f"/raum/{raum}", {}, date.fromisoformat(plan.montag))
-        return await page(request, user, "raum.html", raum=raum, plan=plan, nav=nav, heading=tx["plan_room"])
+        return await page(
+            request, user, "raum.html", raum=raum, plan=plan, nav=nav, heading=tx["plan_room"], datum=plan.montag
+        )
 
     return router

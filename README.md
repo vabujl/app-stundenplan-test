@@ -1,9 +1,10 @@
 # app-stundenplan-test – Test-App „Stundenplan“ (HKA-121)
 
 Test-App für das Portal, gebaut aus dem Golden Master Python. Sie zeigt Stundenpläne aus Raumzeit so, wie die Seite
-„Stundenpläne“ von Raumzeit sie zeigt: Auswahl Fakultät → Studiengang → Fachsemester, Wochenraster Montag bis
-Freitag (08 bis 20 Uhr) und Wochennavigation (4 Wochen zurück, vorige Woche, diese Woche, nächste Woche, 4 Wochen
-vor). Ein Klick auf einen Raum zeigt dessen Wochenplan. Die Daten kommen nur über `portal.adapters.raumzeit`
+„Stundenpläne“ von Raumzeit sie zeigt: sofort ein Plan (erste Fakultät, erster Studiengang, erstes Fachsemester,
+diese Woche), Auswahl Fakultät → Studiengang → Fachsemester, die bei jeder Änderung sofort neu lädt, Datumsleiste
+« ‹ ⌖ Datum › » (4 Wochen zurück, vorige Woche, diese Woche, nächste Woche, 4 Wochen vor), Wochenraster Montag bis
+Freitag (08 bis 20 Uhr) mit hervorgehobenem heutigen Tag. Ein Klick auf einen Raum zeigt dessen Wochenplan. Die Daten kommen nur über `portal.adapters.raumzeit`
 (Portal-SDK ab 1.5.0-dev, Beschreibung in `platform_sdk/adapters/raumzeit/README.md`); im Manifest steht dafür
 `"adapters": ["raumzeit:read"]`.
 
@@ -14,6 +15,8 @@ vor). Ein Klick auf einen Raum zeigt dessen Wochenplan. Die Daten kommen nur üb
 
 Entscheidungen:
 
+- Sofort neu laden macht `src/app/static/app.js`. Ohne Skript erscheint der Knopf „Anzeigen“. Die gewählte Auswahl
+  merkt sich die App nicht (Raumzeit nutzt Cookies, die App darf keine setzen, Regel R-PORT-6).
 - Nur, was Raumzeit kann. Eine Suche nach freien Räumen gibt es nicht, weil Raumzeit sie nicht hat.
 - Pläne von Lehrenden gibt es nicht: Sie zeigen Personen.
 - Das Raster steht ohne Inline-Styles in `src/app/static/app.css` (Klassen `z-a…`, `z-e…`, `spur-…`). Für
@@ -25,8 +28,9 @@ Entscheidungen:
 
 1. `make dev` und <http://localhost:8080> öffnen, als `student-test` anmelden. Ohne Adapter liefert das SDK feste
    Testdaten (Studiengänge INFB, WIIB, MABB; jede Woche dieselben Termine).
-2. Fakultät `IWI`, Studiengang „Informatik (B)“ wählen, „Anzeigen“; dann Fachsemester `INFB.1.A`, „Anzeigen“.
-3. Mit den Knöpfen die Woche wechseln, auf einen Raum wie `E-101` klicken.
+2. Es erscheint sofort der Plan von `INFB.1.A`. Studiengang „Wirtschaftsinformatik (B)“ wählen: der Plan von
+   `WIIB.1.A` lädt ohne weiteren Klick.
+3. Mit « ‹ ⌖ › » oder dem Datum die Woche wechseln, auf einen Raum wie `E-102` klicken.
 4. Fehlerfälle: `MABB.1` (Plan nicht freigegeben, 423), `/raum/X-999` (404).
 
 Mit Gateway und Adapter (Profil `sim` im Adapter-Repository, `RAUMZEIT_*` in der `.env`) kommen die Daten aus der

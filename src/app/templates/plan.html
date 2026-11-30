@@ -1,40 +1,32 @@
 <h1>{{ tx.title }}</h1>
 
-<p class="lead">{{ tx.lead }}</p>
-
 {% include "_problem.html" %}
 
 <form method="get" action="{{ url('/') }}" class="auswahl">
   <div class="field">
     <label for="fakultaet">{{ tx.faculty }}</label>
-    <select id="fakultaet" name="fakultaet">
-      <option value="">{{ tx.faculty_all }}</option>
-      {% for f in faculties %}<option value="{{ f }}"{% if f == choice.fakultaet %} selected{% endif %}>{{ f }}</option>{% endfor %}
+    <select id="fakultaet" name="fakultaet" data-sofort>
+      {% for f in faculties %}<option value="{{ f.kuerzel }}"{% if f.kuerzel == choice.fakultaet %} selected{% endif %}>{{ f.name }}</option>{% endfor %}
     </select>
   </div>
   <div class="field">
     <label for="studiengang">{{ tx.course }}</label>
-    <select id="studiengang" name="studiengang">
-      <option value="">{{ tx.course_choose }}</option>
+    <select id="studiengang" name="studiengang" data-sofort>
       {% for c in courses %}<option value="{{ c.kuerzel }}"{% if c.kuerzel == choice.studiengang %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
     </select>
   </div>
-  {% if semesters %}
-  <div class="field">
+  <div class="field auswahl__klein">
     <label for="fachsemester">{{ tx.semester }}</label>
-    <select id="fachsemester" name="fachsemester">
-      <option value="">{{ tx.course_choose }}</option>
+    <select id="fachsemester" name="fachsemester" data-sofort>
       {% for s in semesters %}<option value="{{ s }}"{% if s == choice.fachsemester %} selected{% endif %}>{{ s }}</option>{% endfor %}
     </select>
   </div>
-  {% endif %}
-  <div class="field">
-    <label for="datum">{{ tx.date }}</label>
-    <input id="datum" name="datum" type="date" value="{{ choice.datum }}">
-  </div>
-  <div class="actions">
+  {% if plan %}{% include "_datum.html" %}{% endif %}
+  <div class="actions" data-ohne-skript>
     <button type="submit" class="btn btn--primary">{{ tx.show }}</button>
   </div>
 </form>
 
 {% if plan %}{% include "_woche.html" %}{% endif %}
+
+<script src="{{ url('/static/app.js') }}" defer></script>

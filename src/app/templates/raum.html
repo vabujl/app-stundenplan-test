@@ -2,6 +2,16 @@
 
 {% include "_problem.html" %}
 
-{% if plan %}{% include "_woche.html" %}{% endif %}
+{% if plan %}
+<form method="get" action="{{ url('/raum/' ~ raum) }}" class="auswahl">
+  {% include "_datum.html" %}
+  <div class="actions" data-ohne-skript>
+    <button type="submit" class="btn btn--primary">{{ tx.show }}</button>
+  </div>
+</form>
+{% include "_woche.html" %}
+{% endif %}
 
 <p><a class="cta" href="{{ url('/') }}">{{ tx.back }}</a></p>
+
+<script src="{{ url('/static/app.js') }}" defer></script>

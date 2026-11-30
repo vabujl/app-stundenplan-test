@@ -1,11 +1,5 @@
 {# Wochenraster wie Raumzeit: Montag bis Freitag nebeneinander, 08 bis 20 Uhr. Je Tag eine Liste für Screenreader. #}
-<h2>{{ heading.format(name=plan.name, montag=montag_text) }}</h2>
-
-<nav class="actions woche__nav" aria-label="{{ tx.week_nav }}">
-  {% for key, href in nav %}
-  <a class="btn btn--secondary" href="{{ href }}">{{ tx[key] }}</a>
-  {% endfor %}
-</nav>
+<h2 class="visually-hidden">{{ heading.format(name=plan.name, montag=montag_text) }}</h2>
 
 <div class="woche-wrap">
   <div class="woche">
@@ -13,7 +7,7 @@
       {% for h in hours %}<div class="woche__stunde">{{ tx.hour.format(h="%02d" % h) }}</div>{% endfor %}
     </div>
     {% for col in columns %}
-    <section class="tag" aria-labelledby="tag-{{ loop.index }}">
+    <section class="tag{% if col.today %} tag--heute{% endif %}" aria-labelledby="tag-{{ loop.index }}">
       <h3 class="tag__kopf" id="tag-{{ loop.index }}">
         <span aria-hidden="true">{{ tx.weekdays[loop.index0] }}, {{ col.datum.strftime("%d.%m.") }}</span>
         <span class="visually-hidden">{{ tx.weekdays_long[loop.index0] }}, {{ col.datum.strftime("%d.%m.%Y") }}</span>
