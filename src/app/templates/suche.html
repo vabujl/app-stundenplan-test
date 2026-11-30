@@ -1,0 +1,67 @@
+<h1>{{ tx.title }}</h1>
+
+<p class="lead">{{ tx.lead }}</p>
+
+{% if problems %}
+<div class="error-summary" role="alert" tabindex="-1">
+  <h2>{{ tx.check }}</h2>
+  <ul>
+    {% for field, message in problems.items() %}
+    <li><a href="#{{ field }}">{{ message }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="get" action="{{ url('/') }}" novalidate>
+  {% for field, kind, label in [("gebaeude", "text", tx.building), ("datum", "date", tx.day),
+                                ("von", "time", tx["from"]), ("bis", "time", tx.to)] %}
+  <div class="field">
+    <label for="{{ field }}">{{ label }} <span class="field__required">{{ tx.required }}</span></label>
+    {% if field == "gebaeude" %}<p class="field__hint" id="gebaeude-hint">{{ tx.building_hint }}</p>{% endif %}
+    {% set described = (["gebaeude-hint"] if field == "gebaeude" else []) + ([field ~ "-error"] if field in problems else []) %}
+    <input id="{{ field }}" name="{{ field }}" type="{{ kind }}" value="{{ params[field] }}" required
+           {% if field == "gebaeude" %}maxlength="4" autocomplete="off"{% endif %}
+           {% if described %}aria-describedby="{{ described | join(' ') }}"{% endif %}
+           {% if field in problems %}aria-invalid="true"{% endif %}>
+    {% if field in problems %}<p class="field__error" id="{{ field }}-error">{{ problems[field] }}</p>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="actions">
+    <button type="submit" class="btn btn--primary">{{ tx.search }}</button>
+  </div>
+</form>
+
+{% include "_problem.html" %}
+
+{% if result %}
+<h2>{{ tx.free_title.format(gebaeude=result.gebaeude, datum=day(result.datum), von=result.von, bis=result.bis) }}</h2>
+{% if result.raeume %}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">{{ tx.room }}</th>
+        <th scope="col">{{ tx.name }}</th>
+        <th scope="col">{{ tx.kind }}</th>
+        <th scope="col" class="num">{{ tx.seats }}</th>
+        <th scope="col"><span class="visually-hidden">{{ tx.bookings_link }}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for raum in result.raeume %}
+      <tr>
+        <th scope="row">{{ raum.name }}</th>
+        <td>{{ raum.bezeichnung or tx.unknown }}</td>
+        <td>{{ raum.art or tx.unknown }}</td>
+        <td class="num">{{ raum.kapazitaet if raum.kapazitaet is not none else tx.unknown }}</td>
+        <td><a class="cta" href="{{ url('/raum/' ~ raum.name) }}?datum={{ result.datum }}">{{ tx.bookings_link }}<span class="visually-hidden"> {{ raum.name }}</span></a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>{{ tx.free_none }}</p>
+{% endif %}
+{% endif %}

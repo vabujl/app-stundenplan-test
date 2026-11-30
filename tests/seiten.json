@@ -1,0 +1,8 @@
+{
+  "seiten": [
+    { "pfad": "/", "personen": ["student-test", "student-empty"] },
+    { "pfad": "/?gebaeude=E&datum=2026-11-30&von=10:00&bis=12:00", "personen": ["student-test"] },
+    { "pfad": "/raum/E-101?datum=2026-11-30", "personen": ["student-test"] }
+  ],
+  "keine_seiten": { "/status": "liefert JSON (Statusseite des SDK, HKA-71)" }
+}

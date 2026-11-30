@@ -1,0 +1,6 @@
+{% if problem %}
+<div class="notice notice--warn" role="alert">
+  <p>{{ problem.text }}</p>
+  {% if problem.request_id %}<p class="small">{{ tx.request_id }}: {{ problem.request_id }}</p>{% endif %}
+</div>
+{% endif %}
