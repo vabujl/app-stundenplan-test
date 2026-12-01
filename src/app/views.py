@@ -248,24 +248,24 @@ def build_router(portal: Portal) -> APIRouter:
                 studiengang = context["courses"][0].kuerzel if context["courses"] else ""
             context["choice"] = {"fakultaet": fakultaet, "studiengang": studiengang, "fachsemester": ""}
             if not studiengang:
-                return await page(request, user, "plan.html", **context)
+                return await page(request, user, "page.html", **context)
             context["semesters"] = (await portal.adapters.raumzeit.course_semesters(studiengang)).fachsemester
             if fachsemester not in context["semesters"]:
                 fachsemester = context["semesters"][0] if context["semesters"] else ""
             context["choice"]["fachsemester"] = fachsemester
             if not fachsemester:
-                return await page(request, user, "plan.html", **context)
+                return await page(request, user, "page.html", **context)
             plan = await portal.adapters.raumzeit.semester_plan(fachsemester, day)
         except AdapterError as err:
             context.setdefault("choice", {"fakultaet": fakultaet, "studiengang": studiengang, "fachsemester": ""})
             name = fachsemester or studiengang
             key = "not_found_semester" if fachsemester else "not_found_course"
             return await page(
-                request, user, "plan.html", problem_status(err), problem=problem_for(err, tx, key, name), **context
+                request, user, "page.html", problem_status(err), problem=problem_for(err, tx, key, name), **context
             )
         params = {"fakultaet": fakultaet, "studiengang": studiengang, "fachsemester": fachsemester}
         nav = week_links("/", params, date.fromisoformat(plan.montag))
-        return await page(request, user, "plan.html", plan=plan, nav=nav, heading=tx["plan_semester"], **context)
+        return await page(request, user, "page.html", plan=plan, nav=nav, heading=tx["plan_semester"], **context)
 
     @router.get("/raum/{raum}", response_class=HTMLResponse)
     async def room(request: Request, raum: str, user: User = Depends(portal.user), datum: str = "") -> HTMLResponse:
